@@ -387,8 +387,13 @@
       const email=document.getElementById("email").value.trim(),password=document.getElementById("password").value;
       const{data,error}=await supabaseClient.auth.signInWithPassword({email,password});
       if(error){loginMessage.textContent=error.message;loginMessage.classList.add("error");return}
-      const{data:profile,error:profileError}=await supabaseClient.from("profiles").select("role").eq("id",data.user.id).single();
-      if(profileError||!profile){loginMessage.textContent="Perfil não encontrado. Execute o SQL do Supabase.";loginMessage.classList.add("error");await supabaseClient.auth.signOut();return}
+      let{data:profile,error:profileError}=await supabaseClient.from("profiles").select("role").eq("id",data.user.id).maybeSingle();
+      if(!profile&&!profileError){
+        const{error:insertError}=await supabaseClient.from("profiles").insert({id:data.user.id,email:data.user.email,role:"employee"});
+        if(insertError){loginMessage.textContent="Não foi possível criar o perfil. Execute o SQL atualizado.";loginMessage.classList.add("error");await supabaseClient.auth.signOut();return}
+        ({data:profile,error:profileError}=await supabaseClient.from("profiles").select("role").eq("id",data.user.id).maybeSingle());
+      }
+      if(profileError||!profile){loginMessage.textContent="Não foi possível carregar o perfil. Execute o SQL atualizado.";loginMessage.classList.add("error");await supabaseClient.auth.signOut();return}
       if(profile.role!==role){loginMessage.textContent=`Este usuário está cadastrado como ${roleNames[profile.role]||profile.role}.`;loginMessage.classList.add("error");await supabaseClient.auth.signOut();return}
       currentRole=role;currentUser=data.user;closeModal(loginModal);showApp();
     });
